@@ -17,6 +17,7 @@ import { getEnglishName, looksLikeDate, getEnglishAddress, getGoogleMapsUrl } fr
 import TikTokEmbed from '@/components/TikTokEmbed';
 import CommentSection from '@/components/CommentSection';
 import { KnowHostCulture } from '@/components/KnowHostCulture';
+import HostProfileQA from '@/components/HostProfileQA';
 
 const formatDate = (iso: string) => {
   const d = new Date(iso);
@@ -385,13 +386,13 @@ export default function HostPage({ params }: { params: Promise<{ id: string }> }
 
         {/* TikTok Section */}
         {hasTikTok && (
-          <div className="mb-16">
+          <div className="mb-16 max-w-sm">
             <h2 className="text-xl font-bold font-serif text-foreground mb-6 flex items-center gap-2">
               <Music2 className="w-5 h-5 text-pink-400" />
               <span>{language === 'ja' ? 'TikTok 動画' : 'TikTok Videos'}</span>
             </h2>
             <div className="relative rounded-2xl overflow-hidden bg-card-bg border border-card-border">
-              <TikTokEmbed tiktokUrl={host.tiktok_url} />
+              <TikTokEmbed tiktokUrl={host.tiktok_url} compact />
             </div>
           </div>
         )}
@@ -402,22 +403,7 @@ export default function HostPage({ params }: { params: Promise<{ id: string }> }
             <h2 className="text-xl font-bold font-serif text-foreground mb-6">
               {language === 'ja' ? 'プロフィール' : 'Profile Q&A'}
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {qaKeys.map((key) => {
-                const jaAnswer = qaDataJa?.[key] || '';
-                const en = qaDataEn?.[key];
-                return (
-                  <div key={key} className="rounded-xl bg-card-bg border border-card-border p-4">
-                    <p className="text-[10px] font-semibold text-accent uppercase tracking-wider mb-1">
-                      {language === 'ja' ? key : (en?.q || key)}
-                    </p>
-                    <p className="text-sm text-foreground font-medium">
-                      {language === 'ja' ? jaAnswer : (en?.a || jaAnswer)}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
+            <HostProfileQA qaData={qaDataJa as Record<string, string>} qaDataEn={qaDataEn as Record<string, {q:string;a:string}> | null | undefined} />
           </div>
         )}
 

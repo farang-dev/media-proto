@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { translations, Language } from './i18n';
 
 type LanguageContextType = {
@@ -11,16 +11,20 @@ type LanguageContextType = {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
-function getInitialLanguage(): Language {
-  if (typeof window === 'undefined') return 'en';
-  const savedLang = localStorage.getItem('oshihost_lang') as Language;
-  if (savedLang === 'en' || savedLang === 'ja') return savedLang;
-  const browserLang = navigator.language.slice(0, 2);
-  return browserLang === 'ja' ? 'ja' : 'en';
-}
-
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<Language>(getInitialLanguage);
+  const [language, setLanguageState] = useState<Language>('en');
+
+  useEffect(() => {
+    const savedLang = localStorage.getItem('oshihost_lang') as Language;
+    const next =
+      savedLang === 'en' || savedLang === 'ja'
+        ? savedLang
+        : navigator.language.slice(0, 2) === 'ja'
+          ? 'ja'
+          : 'en';
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLanguageState((prev) => (prev === next ? prev : next));
+  }, []);
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);

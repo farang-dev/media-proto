@@ -26,16 +26,16 @@ export const TikTokSection: React.FC<TikTokSectionProps> = ({ limit = 3, noConta
   }, [limit]);
 
   const handleUnavailable = useCallback((hostId: string) => {
-    setUnavailableIds(prev => new Set(prev).add(hostId));
+    setUnavailableIds((prev) => new Set(prev).add(hostId));
   }, []);
 
-  const availableHosts = allHosts.filter(h => !unavailableIds.has(h.id)).slice(0, limit);
+  const availableHosts = allHosts.filter((h) => !unavailableIds.has(h.id)).slice(0, limit);
 
   if (loading || availableHosts.length === 0) return null;
 
   return (
-    <section className={noContainer ? 'py-6' : 'py-10 sm:py-14 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto'}>
-      <div className="text-center mb-10">
+    <section className={noContainer ? 'py-6' : 'py-10 sm:py-14 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto'}>
+      <div className="text-center mb-8 sm:mb-10">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -65,7 +65,7 @@ export const TikTokSection: React.FC<TikTokSectionProps> = ({ limit = 3, noConta
         </motion.p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-start">
         {availableHosts.map((host, i) => {
           const hostName = getEnglishName(host.name_ja, host.name_en);
           const shopName = host.shop?.name_ja;
@@ -75,27 +75,24 @@ export const TikTokSection: React.FC<TikTokSectionProps> = ({ limit = 3, noConta
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ delay: 0.1 + i * 0.1 }}
-              className="space-y-3"
+              transition={{ delay: 0.08 + i * 0.08 }}
+              className="rounded-2xl overflow-hidden bg-card-bg border border-card-border"
             >
-              <div className="rounded-2xl overflow-hidden bg-card-bg border border-card-border">
-                <TikTokEmbed
-                  tiktokUrl={host.tiktok_url}
-                  onUnavailable={() => handleUnavailable(host.id)}
-                />
-              </div>
-              <div className="text-center">
-                <p className="text-base font-bold font-serif text-foreground">
-                  {hostName}
-                </p>
-                {shopName && (
-                  <p className="text-xs text-zinc-500">{shopName}</p>
-                )}
+              <TikTokEmbed
+                tiktokUrl={host.tiktok_url}
+                onUnavailable={() => handleUnavailable(host.id)}
+                compact
+              />
+              <div className="px-4 py-3 border-t border-card-border flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold font-serif text-foreground truncate">{hostName}</p>
+                  {shopName && <p className="text-[11px] text-zinc-500 truncate">{shopName}</p>}
+                </div>
                 <a
                   href={host.tiktok_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-pink-400 hover:text-pink-300 transition-colors font-semibold mt-1"
+                  className="inline-flex items-center gap-1 text-xs text-pink-400 hover:text-pink-300 transition-colors font-semibold shrink-0"
                 >
                   Follow
                   <ExternalLink className="w-3 h-3" />

@@ -1,24 +1,21 @@
 export type NewsItem = {
+  id: string;
   title: string;
   link: string;
   source: string;
   publishedAt: string;
-  image?: string;
 };
 
-const FEEDS = [
-  {
-    name: 'Kabukicho',
-    url: 'https://news.google.com/rss/search?q=%E6%AD%8C%E8%88%9E%E4%BC%8E%E7%94%BA+when:30d&hl=ja&gl=JP&ceid=JP:ja',
-  },
-  {
-    name: 'Host Club',
-    url: 'https://news.google.com/rss/search?q=%E3%83%9B%E3%82%B9%E3%83%88%E3%82%AF%E3%83%A9%E3%83%96+%E6%AD%8C%E8%88%9E%E4%BC%8E%E7%94%BA+when:30d&hl=ja&gl=JP&ceid=JP:ja',
-  },
-  {
-    name: 'Nightlife',
-    url: 'https://news.google.com/rss/search?q=%E6%AD%8C%E8%88%9E%E4%BC%8E%E7%94%BA+%E3%83%8A%E3%82%A4%E3%83%88+when:30d&hl=ja&gl=JP&ceid=JP:ja',
-  },
+const FEEDS_JA = [
+  { name: 'Kabukicho', url: 'https://news.google.com/rss/search?q=%E6%AD%8C%E8%88%9E%E4%BC%8E%E7%94%BA+when:30d&hl=ja&gl=JP&ceid=JP:ja' },
+  { name: 'Host Club', url: 'https://news.google.com/rss/search?q=%E3%83%9B%E3%82%B9%E3%83%88%E3%82%AF%E3%83%A9%E3%83%96+%E6%AD%8C%E8%88%9E%E4%BC%8E%E7%94%BA+when:30d&hl=ja&gl=JP&ceid=JP:ja' },
+  { name: 'Nightlife', url: 'https://news.google.com/rss/search?q=%E6%AD%8C%E8%88%9E%E4%BC%8E%E7%94%BA+%E3%83%8A%E3%82%A4%E3%83%88+when:30d&hl=ja&gl=JP&ceid=JP:ja' },
+];
+
+const FEEDS_EN = [
+  { name: 'Kabukicho', url: 'https://news.google.com/rss/search?q=Kabukicho+Tokyo+nightlife+when:30d&hl=en-US&gl=US&ceid=US:en' },
+  { name: 'Host clubs', url: 'https://news.google.com/rss/search?q=Kabukicho+host+club+when:30d&hl=en-US&gl=US&ceid=US:en' },
+  { name: 'Tokyo night', url: 'https://news.google.com/rss/search?q=Shinjuku+Kabukicho+night+when:30d&hl=en-US&gl=US&ceid=US:en' },
 ];
 
 function decodeHtml(str: string) {
@@ -43,9 +40,19 @@ function pickAttr(block: string, tag: string, attr: string) {
   return m ? decodeHtml(m[1]) : '';
 }
 
-export async function getKabukichoNews(limit = 24): Promise<NewsItem[]> {
+function makeId(input: string) {
+  let hash = 0;
+  for (let i = 0; i < input.length; i++) {
+    hash = ((hash << 5) - hash) + input.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash).toString(36);
+}
+
+export async function getKabukichoNews(limit = 24, lang: 'ja' | 'en' = 'ja'): Promise<NewsItem[]> {
+  const feeds = lang === 'en' ? FEEDS_EN : FEEDS_JA;
   const results = await Promise.all(
-    FEEDS.map(async (feed) => {
+    feeds.map(async (feed) => {
       try {
         const res = await fetch(feed.url, {
           next: { revalidate: 1800 },
@@ -59,7 +66,7 @@ export async function getKabukichoNews(limit = 24): Promise<NewsItem[]> {
           const link = pickTag(block, 'link') || pickAttr(block, 'link', 'href');
           const source = pickTag(block, 'source') || pickAttr(block, 'source', 'url') || 'Google News';
           const publishedAt = pickTag(block, 'pubDate');
-          return { title, link, source, publishedAt };
+          return { id: makeId(link || title), title, link, source, publishedAt };
         });
       } catch {
         return [] as NewsItem[];
@@ -80,4 +87,9 @@ export async function getKabukichoNews(limit = 24): Promise<NewsItem[]> {
     });
 
   return merged.slice(0, limit);
+}
+
+export async function getKabukichoNewsById(id: string, lang: 'ja' | 'en' = 'ja'): Promise<NewsItem | null> {
+  const items = await getKabukichoNews(60, lang);
+  return items.find((item) => item.id === id) || null;
 }

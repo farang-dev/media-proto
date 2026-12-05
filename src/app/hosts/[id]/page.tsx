@@ -8,6 +8,7 @@ import HostActionBar from '@/components/HostActionBar';
 import InstagramSection from '@/components/InstagramSection';
 import CommentSection from '@/components/CommentSection';
 import { KnowHostCulture } from '@/components/KnowHostCulture';
+import HostProfileQA from '@/components/HostProfileQA';
 import { getHost, getHostsByShop } from '@/lib/db';
 import { supabase } from '@/lib/supabase';
 import { getEnglishName, looksLikeDate, getEnglishAddress, getGoogleMapsUrl } from '@/lib/japanese';
@@ -350,32 +351,22 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
             <h2 className="text-2xl font-bold font-serif text-foreground mb-6">
               Profile Q&A
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {Object.entries(host.qa_data).map(([key, answer]) => {
-                const en = host.qa_data_en?.[key];
-                const question = en?.q || key;
-                const answerText = en?.a || String(answer);
-                return (
-                  <div key={key} className="rounded-xl bg-card-bg border border-card-border p-4">
-                    <p className="text-[11px] font-semibold text-accent uppercase tracking-wider mb-2">{question}</p>
-                    <p className="text-sm text-foreground leading-relaxed">{answerText}</p>
-                  </div>
-                );
-              })}
-            </div>
+            <HostProfileQA qaData={host.qa_data} qaDataEn={host.qa_data_en} />
           </div>
         )}
 
-        {/* TikTok Section */}
+        {/* TikTok Section */}        {/* TikTok Section */}
         {host.tiktok_url && (
-          <div className="mt-16 max-w-md">
+          <div className="mt-16 max-w-sm">
             <h2 className="text-2xl font-bold font-serif text-foreground mb-6">
               <div className="flex items-center gap-2">
                 <Music2 className="w-5 h-5 text-pink-400" />
                 <span>TikTok Videos</span>
               </div>
             </h2>
-            <TikTokEmbed tiktokUrl={host.tiktok_url} />
+            <div className="rounded-2xl overflow-hidden border border-card-border bg-card-bg">
+              <TikTokEmbed tiktokUrl={host.tiktok_url} compact />
+            </div>
           </div>
         )}
 

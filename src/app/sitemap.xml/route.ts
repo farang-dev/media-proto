@@ -11,6 +11,8 @@ export async function GET() {
     { url: `${SITE}/no1-host`, lastModified: new Date().toISOString(), changeFrequency: 'daily', priority: 0.9 },
     { url: `${SITE}/events`, lastModified: new Date().toISOString(), changeFrequency: 'daily', priority: 0.8 },
     { url: `${SITE}/blog`, lastModified: new Date().toISOString(), changeFrequency: 'weekly', priority: 0.85 },
+    { url: `${SITE}/news`, lastModified: new Date().toISOString(), changeFrequency: 'hourly', priority: 0.85 },
+    { url: `${SITE}/news?lang=en`, lastModified: new Date().toISOString(), changeFrequency: 'hourly', priority: 0.8 },
     { url: `${SITE}/map`, lastModified: new Date().toISOString(), changeFrequency: 'weekly', priority: 0.75 },
     { url: `${SITE}/hos-tv`, lastModified: new Date().toISOString(), changeFrequency: 'weekly', priority: 0.7 },
     { url: `${SITE}/hos-match`, lastModified: new Date().toISOString(), changeFrequency: 'weekly', priority: 0.65 },
@@ -52,7 +54,17 @@ export async function GET() {
     priority: 0.7,
   }));
 
-  const allPages = [...staticPages, ...blogPages, ...clubPages, ...hostPages];
+  let newsPages: { url: string; lastModified: string; changeFrequency: string; priority: number }[] = [];
+  try {
+    const { getKabukichoNews } = await import('@/lib/news');
+    const [ja, en] = await Promise.all([getKabukichoNews(20, 'ja'), getKabukichoNews(20, 'en')]);
+    const seen = new Set<string>();
+    newsPages = [...ja.map((n) => ({ url: `${SITE}/news/${n.id}`, lastModified: new Date(n.publishedAt || Date.now()).toISOString(), changeFrequency: 'daily', priority: 0.7 })),
+      ...en.map((n) => ({ url: `${SITE}/news/${n.id}?lang=en`, lastModified: new Date(n.publishedAt || Date.now()).toISOString(), changeFrequency: 'daily', priority: 0.65 }))]
+      .filter((p) => { if (seen.has(p.url)) return false; seen.add(p.url); return true; });
+  } catch {}
+
+  const allPages = [...staticPages, ...blogPages, ...clubPages, ...hostPages, ...newsPages];
 
   const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

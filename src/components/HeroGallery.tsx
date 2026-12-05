@@ -1,14 +1,48 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Heart } from 'lucide-react';
 import Link from 'next/link';
 import { Host, getTopHosts } from '../lib/db';
 import { useLanguage } from '../lib/LanguageContext';
 import { getEnglishName } from '../lib/japanese';
 
+const HERO_LIMIT = 12;
+const HERO_POOL = 120;
+const PLACEHOLDER_PATTERNS = ['staff_pr.jpg', 'staff.jpg', 'noimage', 'no_image', 'nowprinting', 'nophoto', '/img/com/', '/img/common/', '/common/', 'dummy', 'default', 'coming_soon'];
+
+function isRealImage(u: unknown): u is string {
+  if (typeof u !== 'string' || !u.startsWith('http')) return false;
+  const lower = u.toLowerCase();
+  return !PLACEHOLDER_PATTERNS.some((p) => lower.includes(p));
+}
+
+function getMainImage(host: Host): string | null {
+  return (host.image_urls || []).find(isRealImage) || null;
+}
+
+function shuffleWithSeed<T>(items: T[], seed: number) {
+  const out = [...items];
+  let s = seed;
+  for (let i = out.length - 1; i > 0; i--) {
+    s = (s * 1664525 + 1013904223) % 4294967296;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function getSessionSeed() {
+  if (typeof window === 'undefined') return 1;
+  const key = 'hero-host-seed';
+  const existing = window.sessionStorage.getItem(key);
+  if (existing) return Number(existing) || 1;
+  const seed = Math.floor(Math.random() * 2147483647) || 1;
+  window.sessionStorage.setItem(key, String(seed));
+  return seed;
+}
+
 function HostCard({ host, language, onBroken }: { host: Host; language: string; onBroken: (id: string) => void }) {
-  const [loaded, setLoaded] = useState(false);
   const name = language === 'ja' ? host.name_ja : getEnglishName(host.name_ja, host.name_en);
   const shopName = host.shop
     ? (language === 'ja' ? host.shop.name_ja : getEnglishName(host.shop.name_ja, host.shop.name_en))
@@ -20,22 +54,13 @@ function HostCard({ host, language, onBroken }: { host: Host; language: string; 
     <Link href={`/host/${host.id}`} className="group block shrink-0 snap-start">
       <div className="w-[180px] sm:w-[200px] rounded-2xl overflow-hidden bg-card-bg border border-card-border hover:border-accent/30 transition-all duration-300">
         <div className="relative aspect-[3/4] overflow-hidden bg-zinc-900/40">
-          {!loaded && <div className="absolute inset-0 animate-pulse bg-zinc-800/40" />}
           <img
             src={mainImage}
             alt={name}
-            className={`w-full h-full object-cover object-top transition-all duration-500 group-hover:scale-105 host-img ${loaded ? 'opacity-100' : 'opacity-0'}`}
+            className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105 host-img"
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
-            onLoad={(e) => {
-              const img = e.currentTarget;
-              if (img.naturalWidth < 40 || img.naturalHeight < 40) {
-                onBroken(host.id);
-                return;
-              }
-              setLoaded(true);
-            }}
             onError={() => onBroken(host.id)}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-black/5 to-transparent" />
@@ -80,14 +105,15 @@ function AutoScrollRow({
 
     let rafId = 0;
     let scrollPos = 0;
-    const speed = 0.35;
     let started = false;
+    const speed = 0.35;
 
     const animate = () => {
       const maxScroll = el.scrollWidth / 2;
       if (maxScroll > 0) {
         if (!started) {
           scrollPos = reverse ? maxScroll : 0;
+          el.scrollLeft = scrollPos;
           started = true;
         }
         if (reverse) {
@@ -95,7 +121,7 @@ function AutoScrollRow({
           if (scrollPos <= 0) scrollPos = maxScroll;
         } else {
           scrollPos += speed;
-          if (scrollPos >= maxScroll) scrollPos = scrollPos - maxScroll;
+          if (scrollPos >= maxScroll) scrollPos -= maxScroll;
         }
         el.scrollLeft = scrollPos;
       }
@@ -103,7 +129,10 @@ function AutoScrollRow({
     };
 
     const pause = () => cancelAnimationFrame(rafId);
-    const resume = () => { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(animate); };
+    const resume = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(animate);
+    };
 
     el.addEventListener('mouseenter', pause);
     el.addEventListener('mouseleave', resume);
@@ -111,7 +140,6 @@ function AutoScrollRow({
     el.addEventListener('touchend', resume, { passive: true });
 
     rafId = requestAnimationFrame(animate);
-
     return () => {
       cancelAnimationFrame(rafId);
       el.removeEventListener('mouseenter', pause);
@@ -121,7 +149,8 @@ function AutoScrollRow({
     };
   }, [hosts, reverse]);
 
-  const doubled = hosts.length < 8 ? [...hosts, ...hosts, ...hosts, ...hosts] : [...hosts, ...hosts];
+  const base = hosts.length > 0 ? hosts : [];
+  const doubled = base.length < 8 ? [...base, ...base, ...base, ...base] : [...base, ...base];
 
   return (
     <div
@@ -136,41 +165,6 @@ function AutoScrollRow({
   );
 }
 
-const HERO_LIMIT = 12;
-const HERO_POOL = 120;
-const PLACEHOLDER_PATTERNS = ['staff_pr.jpg', 'staff.jpg', 'noimage', 'no_image', 'nowprinting', 'nophoto', '/img/com/', '/img/common/', '/common/', 'dummy', 'default', 'coming_soon'];
-
-function isRealImage(u: unknown): u is string {
-  if (typeof u !== 'string' || !u.startsWith('http')) return false;
-  const lower = u.toLowerCase();
-  return !PLACEHOLDER_PATTERNS.some((p) => lower.includes(p));
-}
-
-function getMainImage(host: Host): string | null {
-  return (host.image_urls || []).find(isRealImage) || null;
-}
-
-function shuffleWithSeed<T>(items: T[], seed: number) {
-  const out = [...items];
-  let s = seed;
-  for (let i = out.length - 1; i > 0; i--) {
-    s = (s * 1664525 + 1013904223) % 4294967296;
-    const j = s % (i + 1);
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
-function getSessionSeed() {
-  if (typeof window === 'undefined') return 1;
-  const key = 'hero-host-seed';
-  const existing = window.sessionStorage.getItem(key);
-  if (existing) return Number(existing) || 1;
-  const seed = Math.floor(Math.random() * 2147483647) || 1;
-  window.sessionStorage.setItem(key, String(seed));
-  return seed;
-}
-
 export const HeroGallery: React.FC = () => {
   const { language } = useLanguage();
   const [hosts, setHosts] = useState<Host[]>([]);
@@ -183,7 +177,7 @@ export const HeroGallery: React.FC = () => {
       if (!active) return;
       const seed = getSessionSeed();
       const withImages = data.filter((h) => !!getMainImage(h));
-      setHosts(shuffleWithSeed(withImages, seed));
+      setHosts(shuffleWithSeed(withImages, seed).slice(0, HERO_LIMIT));
       setLoading(false);
     }).catch(() => {
       if (!active) return;
@@ -195,7 +189,7 @@ export const HeroGallery: React.FC = () => {
     };
   }, []);
 
-  const visible = hosts.filter((h) => !brokenIds[h.id]).slice(0, HERO_LIMIT);
+  const visible = hosts.filter((h) => !brokenIds[h.id]);
   const markBroken = (id: string) => setBrokenIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
 
   if (loading) {

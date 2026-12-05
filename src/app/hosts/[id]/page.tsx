@@ -101,6 +101,7 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
   }
 
   const shop = host.shop;
+  const name = getEnglishName(host.name_ja, host.name_en);
   const mainImage = host.image_urls?.[0] || 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=600&auto=format&fit=crop';
   const otherImages = host.image_urls?.slice(1) || [];
 

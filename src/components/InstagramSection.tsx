@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, ExternalLink, Play } from 'lucide-react';
 
 type ParsedInstagram = {
@@ -16,10 +16,36 @@ function parseInstagramUrl(url: string): ParsedInstagram {
     return { type: 'post', shortcode: post[2] };
   }
   const profile = clean.match(/instagram\.com\/([^/?#]+)/);
-  if (profile && !['p', 'reel', 'reels', 'tv', 'explore', 'accounts'].includes(profile[1])) {
+  if (profile && !['p', 'reel', 'reels', 'tv', 'explore', 'accounts', 'stories'].includes(profile[1])) {
     return { type: 'profile', username: profile[1].replace(/^@/, '') };
   }
   return { type: 'unknown' };
+}
+
+let igScriptPromise: Promise<void> | null = null;
+function loadInstagramScript() {
+  if (typeof window === 'undefined') return Promise.resolve();
+  const w = window as any;
+  if (w.instgrm?.Embeds?.process) return Promise.resolve();
+  if (igScriptPromise) return igScriptPromise;
+  const existing = document.querySelector('script[src*="instagram.com/embed.js"]') as HTMLScriptElement | null;
+  if (existing) {
+    igScriptPromise = new Promise<void>((resolve) => {
+      if ((window as any).instgrm?.Embeds?.process) return resolve();
+      existing.addEventListener('load', () => resolve(), { once: true });
+      setTimeout(resolve, 1500);
+    });
+    return igScriptPromise;
+  }
+  igScriptPromise = new Promise<void>((resolve) => {
+    const script = document.createElement('script');
+    script.src = 'https://www.instagram.com/embed.js';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => resolve();
+    document.body.appendChild(script);
+  });
+  return igScriptPromise;
 }
 
 interface InstagramSectionProps {
@@ -29,30 +55,37 @@ interface InstagramSectionProps {
 }
 
 export default function InstagramSection({ instagramUrl, hostName, images = [] }: InstagramSectionProps) {
-  const parsed = parseInstagramUrl(instagramUrl);
+  const parsed = useMemo(() => parseInstagramUrl(instagramUrl), [instagramUrl]);
   const containerRef = useRef<HTMLDivElement>(null);
   const [embedReady, setEmbedReady] = useState(false);
+  const [profileBlocked, setProfileBlocked] = useState(false);
   const photos = images.filter(Boolean).slice(0, 9);
 
   useEffect(() => {
     if (parsed.type !== 'post' || !parsed.shortcode) return;
-
-    const process = () => {
-      const w = window as unknown as { instgrm?: { Embeds?: { process?: () => void } } };
+    let cancelled = false;
+    loadInstagramScript().then(() => {
+      if (cancelled) return;
+      const w = window as any;
       w.instgrm?.Embeds?.process?.();
       setEmbedReady(true);
+    });
+    return () => {
+      cancelled = true;
     };
-
-    if (!document.querySelector('script[src*="instagram.com/embed.js"]')) {
-      const script = document.createElement('script');
-      script.src = 'https://www.instagram.com/embed.js';
-      script.async = true;
-      script.onload = process;
-      document.body.appendChild(script);
-    } else {
-      process();
-    }
   }, [parsed.type, parsed.shortcode]);
+
+  useEffect(() => {
+    if (parsed.type !== 'profile') return;
+    setEmbedReady(false);
+    setProfileBlocked(false);
+    const t = setTimeout(() => {
+      const iframe = containerRef.current?.querySelector('iframe');
+      if (!iframe) setProfileBlocked(true);
+      else setEmbedReady(true);
+    }, 3500);
+    return () => clearTimeout(t);
+  }, [parsed.type, parsed.username]);
 
   if (parsed.type === 'unknown') return null;
 
@@ -111,7 +144,22 @@ export default function InstagramSection({ instagramUrl, hostName, images = [] }
         </a>
       </div>
 
-      {photos.length > 0 ? (
+      {!profileBlocked ? (
+        <div className="p-3 sm:p-4">
+          <div ref={containerRef} className="overflow-hidden rounded-xl bg-white">
+            <iframe
+              src={`${profileUrl}embed/`}
+              title={`${handle} Instagram`}
+              className="h-[520px] w-full border-0"
+              loading="lazy"
+              onLoad={() => setEmbedReady(true)}
+            />
+          </div>
+          {!embedReady && (
+            <p className="mt-3 text-center text-xs text-zinc-500">Loading Instagram preview…</p>
+          )}
+        </div>
+      ) : photos.length > 0 ? (
         <div className="grid grid-cols-3 gap-1 p-1">
           {photos.map((src, i) => (
             <a

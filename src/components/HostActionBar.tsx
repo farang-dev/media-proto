@@ -84,7 +84,7 @@ export default function HostActionBar({ hostId, hostName, initialVotes }: HostAc
         return;
       }
       await navigator.clipboard.writeText(url);
-      setShareMsg(language === 'ja' ? 'コピーしました' : 'Copied!');
+      setShareMsg(isJa ? 'コピーしました' : 'Copied!');
       setTimeout(() => setShareMsg(''), 2000);
     } catch {
       // user cancelled share

@@ -13,7 +13,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const sp = await searchParams;
   const lang = sp.lang === 'en' ? 'en' : 'ja';
   const isEn = lang === 'en';
-  const title = isEn ? 'Kabukicho Night News | OshiHos' : '歌舞伎町ナイトニュース | OshiHos';
+  const title = isEn ? 'Kabukicho News | OshiHos' : '歌舞伎町ナイトニュース | OshiHos';
   const description = isEn
     ? 'Latest Kabukicho, host club, and Tokyo nightlife news aggregated in one place.'
     : '歌舞伎町・ホストクラブ・ナイトライフの最新ニュースをまとめてチェック。';
@@ -54,8 +54,8 @@ export default async function NewsPage({ searchParams }: Props) {
   const t = isEn
     ? {
         back: 'Back',
-        badge: 'Kabukicho Night News',
-        title: 'Kabukicho Night News',
+        badge: 'Kabukicho News',
+        title: 'Kabukicho News',
         desc: 'Latest stories around Kabukicho, host clubs, and Tokyo nightlife, collected automatically.',
         source: 'Sources: Google News (Kabukicho / host clubs / nightlife)',
         stories: 'stories',

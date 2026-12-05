@@ -2,13 +2,15 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { ArrowLeft, Camera, MessageSquareShare, Ruler, Droplets, Cake, Award, Music2, Store, MapPin, Navigation, Sparkles, Eye } from 'lucide-react';
+import { ArrowLeft, Camera, MessageSquareShare, Award, Music2, Store, MapPin, Navigation, Sparkles, Eye } from 'lucide-react';
 import ImageGallery from '@/components/ImageGallery';
 import HostActionBar from '@/components/HostActionBar';
 import InstagramSection from '@/components/InstagramSection';
 import CommentSection from '@/components/CommentSection';
 import { KnowHostCulture } from '@/components/KnowHostCulture';
 import HostProfileQA from '@/components/HostProfileQA';
+import HostProfileStats from '@/components/HostProfileStats';
+import HostLocalized from '@/components/HostLocalized';
 import { getHost, getHostsByShop } from '@/lib/db';
 import { supabase } from '@/lib/supabase';
 import { getEnglishName, looksLikeDate, getEnglishAddress, getGoogleMapsUrl } from '@/lib/japanese';
@@ -68,17 +70,7 @@ export async function generateMetadata(props: { params: Promise<{ id: string }> 
   };
 }
 
-function normalizeBirthday(birthday: string | undefined): string {
-  if (!birthday) return '';
-  const cleaned = birthday.replace(/\(.*?\)/, '').trim();
-  const m = cleaned.match(/(\d+)年(\d+)月(\d+)日/);
-  if (m) return `${m[1]}/${m[2]}/${m[3]}`;
-  const m2 = cleaned.match(/(\d+)月(\d+)日/);
-  if (m2) return `${m2[1]}/${m2[2]}`;
-  return cleaned;
-}
-
-function RankBadge({ rank, type }: { rank: number | null | undefined; type: string }) {
+function RankBadge({ rank, typeJa, typeEn }: { rank: number | null | undefined; typeJa: string; typeEn: string }) {
   if (rank == null) return null;
   const topStyles = [
     'border-yellow-400/40 bg-yellow-400/10 text-yellow-500',
@@ -89,7 +81,7 @@ function RankBadge({ rank, type }: { rank: number | null | undefined; type: stri
   return (
     <div className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${style}`}>
       <Award className="w-3.5 h-3.5" />
-      <span className="opacity-80">{type}</span>
+      <span className="opacity-80"><HostLocalized ja={typeJa} en={typeEn} /></span>
       <span className="font-black">#{rank}</span>
     </div>
   );
@@ -162,7 +154,7 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
           className="group inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-accent transition-colors mb-8"
         >
           <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
-          {shop ? `Back to ${shopName}` : 'Back to clubs'}
+          {shop ? <HostLocalized ja={`${shopName}に戻る`} en={`Back to ${shopName}`} /> : <HostLocalized ja="店舗一覧へ戻る" en="Back to clubs" />}
         </Link>
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,340px)_1fr] gap-8 lg:gap-12">
@@ -172,12 +164,12 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
             <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
               <span className="inline-flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5" />
-                {(host.view_count || 0).toLocaleString()} views
+                {(host.view_count || 0).toLocaleString()} <HostLocalized ja="回閲覧" en="views" />
               </span>
               {host.is_active && (
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  Active
+                  <HostLocalized ja="掲載中" en="Active" />
                 </span>
               )}
             </div>
@@ -217,7 +209,7 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
                     className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1 text-[10px] font-bold text-accent hover:bg-accent/20 transition-colors"
                   >
                     <Navigation className="w-2.5 h-2.5" />
-                    Navigate
+                    <HostLocalized ja="経路" en="Navigate" />
                   </a>
                 </div>
               )}
@@ -236,16 +228,16 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
             {/* Rankings */}
             <div className="flex flex-wrap gap-2">
               {host.monthly_rank != null && (
-                <RankBadge rank={host.monthly_rank} type="Monthly" />
+                <RankBadge rank={host.monthly_rank} typeJa="月間" typeEn="Monthly" />
               )}
               {host.weekly_rank != null && (
-                <RankBadge rank={host.weekly_rank} type="Weekly" />
+                <RankBadge rank={host.weekly_rank} typeJa="週間" typeEn="Weekly" />
               )}
               {host.daily_rank != null && (
-                <RankBadge rank={host.daily_rank} type="Daily" />
+                <RankBadge rank={host.daily_rank} typeJa="日間" typeEn="Daily" />
               )}
               {host.rank_in_shop != null && (
-                <RankBadge rank={host.rank_in_shop} type="Shop" />
+                <RankBadge rank={host.rank_in_shop} typeJa="店舗" typeEn="Shop" />
               )}
             </div>
 
@@ -257,34 +249,12 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
             />
 
             {/* Stats grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {host.birthday && looksLikeDate(host.birthday) && (
-                <div className="rounded-xl border border-card-border bg-card-bg p-4 transition-colors hover:border-accent/30">
-                  <Cake className="w-4 h-4 text-accent mb-1" />
-                  <p className="text-[10px] text-zinc-500 uppercase tracking-wider">Birthday</p>
-                  <p className="text-sm font-semibold mt-0.5">{normalizeBirthday(host.birthday)}</p>
-                </div>
-              )}
-              {host.height && (
-                <div className="rounded-xl border border-card-border bg-card-bg p-4 transition-colors hover:border-accent/30">
-                  <Ruler className="w-4 h-4 text-accent mb-1" />
-                  <p className="text-[10px] text-zinc-500 uppercase tracking-wider">Height</p>
-                  <p className="text-sm font-semibold mt-0.5">{host.height}</p>
-                </div>
-              )}
-              {host.blood_type && host.blood_type !== '?' && (
-                <div className="rounded-xl border border-card-border bg-card-bg p-4 transition-colors hover:border-accent/30">
-                  <Droplets className="w-4 h-4 text-accent mb-1" />
-                  <p className="text-[10px] text-zinc-500 uppercase tracking-wider">Blood Type</p>
-                  <p className="text-sm font-semibold mt-0.5">{host.blood_type}</p>
-                </div>
-              )}
-              <div className="rounded-xl border border-card-border bg-card-bg p-4 transition-colors hover:border-accent/30">
-                <Eye className="w-4 h-4 text-accent-light mb-1" />
-                <p className="text-[10px] text-zinc-500 uppercase tracking-wider">Views</p>
-                <p className="text-sm font-semibold mt-0.5">{(host.view_count || 0).toLocaleString()}</p>
-              </div>
-            </div>
+            <HostProfileStats
+              birthday={host.birthday}
+              height={host.height}
+              bloodType={host.blood_type}
+              viewCount={host.view_count || 0}
+            />
 
             {/* Bio */}
             {bio && (

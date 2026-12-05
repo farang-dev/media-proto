@@ -14,23 +14,24 @@ interface Props {
   targetId: string;
 }
 
-function formatDate(iso: string) {
+function formatDate(iso: string, isJa: boolean) {
   const d = new Date(iso);
   const now = new Date();
   const diff = now.getTime() - d.getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return isJa ? 'たった今' : 'just now';
+  if (mins < 60) return isJa ? `${mins}分前` : `${mins}m ago`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return isJa ? `${hours}時間前` : `${hours}h ago`;
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (days < 7) return isJa ? `${days}日前` : `${days}d ago`;
+  return d.toLocaleDateString(isJa ? 'ja-JP' : undefined, { month: 'short', day: 'numeric' });
 }
 
 export default function CommentSection({ type, targetId }: Props) {
   const { user } = useAuth();
   const { language, t } = useLanguage();
+  const isJa = language === 'ja';
   const [comments, setComments] = useState<Comment[]>([]);
   const [text, setText] = useState('');
   const [posting, setPosting] = useState(false);
@@ -94,7 +95,7 @@ export default function CommentSection({ type, targetId }: Props) {
                 className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent text-background text-xs font-semibold hover:bg-accent/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                {posting ? '...' : (language === 'ja' ? '投稿' : 'Post')}
+                {posting ? '...' : (language === 'ja' ? '投稿' : '{isJa ? "投稿" : "Post"}')}
               </button>
             </div>
           </div>
@@ -143,7 +144,7 @@ export default function CommentSection({ type, targetId }: Props) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-xs font-semibold text-foreground">{c.display_name || 'Anonymous'}</span>
-                  <span className="text-[10px] text-zinc-500">{formatDate(c.created_at)}</span>
+                  <span className="text-[10px] text-zinc-500">{formatDate(c.created_at, isJa)}</span>
                   {user && c.user_id === user.id && (
                     <button
                       onClick={() => handleDelete(c.id)}

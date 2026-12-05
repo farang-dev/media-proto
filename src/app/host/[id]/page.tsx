@@ -257,7 +257,7 @@ export default function HostPage({ params }: { params: Promise<{ id: string }> }
                     className="inline-flex items-center gap-1 bg-accent/10 text-accent px-2 py-0.5 rounded text-[10px] font-bold hover:bg-accent/20 transition-colors shrink-0"
                   >
                     <Navigation className="w-2.5 h-2.5" />
-                    Navigate
+                    {language === 'ja' ? '経路' : 'Navigate'}
                   </a>
                 </div>
               )}

@@ -11,117 +11,131 @@ function parseTikTokUrl(url: string): { type: 'video' | 'profile' | 'unknown'; u
   return { type: 'unknown' };
 }
 
+let tiktokScriptPromise: Promise<void> | null = null;
+function loadTikTokScript() {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if ((window as any).tiktokEmbed || (window as any).tiktok) return Promise.resolve();
+  if (tiktokScriptPromise) return tiktokScriptPromise;
+  const existing = document.querySelector('script[src*="tiktok.com/embed.js"]') as HTMLScriptElement | null;
+  if (existing) {
+    tiktokScriptPromise = new Promise<void>((resolve) => {
+      if ((window as any).tiktokEmbed || (window as any).tiktok) return resolve();
+      existing.addEventListener('load', () => resolve(), { once: true });
+      setTimeout(resolve, 1500);
+    });
+    return tiktokScriptPromise;
+  }
+  tiktokScriptPromise = new Promise<void>((resolve) => {
+    const script = document.createElement('script');
+    script.src = 'https://www.tiktok.com/embed.js';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => resolve();
+    document.body.appendChild(script);
+  });
+  return tiktokScriptPromise;
+}
+
+function renderTikTok(container: HTMLElement | null) {
+  if (!container) return;
+  const w = window as any;
+  if (w.tiktokEmbed?.lib?.render) {
+    w.tiktokEmbed.lib.render(container);
+    return;
+  }
+  if (w.tiktok?.refresh) {
+    w.tiktok.refresh();
+  }
+}
+
 export default function TikTokEmbed({ tiktokUrl, onUnavailable }: { tiktokUrl?: string; onUnavailable?: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [unavailable, setUnavailable] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!tiktokUrl || !containerRef.current) return;
+    if (!tiktokUrl) return;
+    let cancelled = false;
+    let tries = 0;
 
-    let retries = 0;
-    const maxRetries = 5;
-    const tryLoad = () => {
-      if ((window as any)?.tiktok?.refresh) {
-        (window as any).tiktok.refresh(containerRef.current);
-      } else {
-        if (retries < maxRetries) {
-          retries++;
-          setTimeout(tryLoad, 1000 * retries);
-        }
-      }
+    const attempt = async () => {
+      await loadTikTokScript();
+      if (cancelled) return;
+      const tick = () => {
+        if (cancelled) return;
+        renderTikTok(containerRef.current);
+        setReady(true);
+        tries += 1;
+        if (tries < 4) setTimeout(tick, 800 * tries);
+      };
+      tick();
     };
 
-    // Load TikTok embed JS if not already loaded
-    if (!document.querySelector('script[src*="tiktok.com/embed.js"]')) {
-      const script = document.createElement('script');
-      script.src = 'https://www.tiktok.com/embed.js';
-      script.async = true;
-      script.onload = tryLoad;
-      document.body.appendChild(script);
-    } else {
-      tryLoad();
-    }
+    attempt();
 
-    // Use MutationObserver to detect unavailable profile
     const observer = new MutationObserver(() => {
-      if (containerRef.current) {
-        const text = containerRef.current.textContent || '';
-        if (text.includes('not available') || text.includes('not found') || text.includes("couldn't find")) {
-          setUnavailable(true);
-          onUnavailable?.();
-          observer.disconnect();
-        }
+      if (!containerRef.current) return;
+      const text = containerRef.current.textContent || '';
+      const iframe = containerRef.current.querySelector('iframe');
+      if (iframe) setReady(true);
+      if (!iframe && (text.includes("couldn't find this account") || text.includes('not available'))) {
+        onUnavailable?.();
       }
     });
-
     if (containerRef.current) {
       observer.observe(containerRef.current, { childList: true, subtree: true, characterData: true });
     }
 
-    // Fallback timeout
-    const checkTimer = setTimeout(() => {
-      if (containerRef.current) {
-        const text = containerRef.current.textContent || '';
-        if (text.includes('not available') || text.includes('not found') || text.includes("couldn't find")) {
-          setUnavailable(true);
-          onUnavailable?.();
-        }
-      }
-      observer.disconnect();
-    }, 8000);
-
     return () => {
+      cancelled = true;
       observer.disconnect();
-      clearTimeout(checkTimer);
     };
   }, [tiktokUrl, onUnavailable]);
 
-  if (!tiktokUrl || unavailable) return null;
+  if (!tiktokUrl) return null;
 
   const parsed = parseTikTokUrl(tiktokUrl);
+  const username = parsed.username;
+  if (!username) return null;
 
-  if (parsed.type === 'video' && parsed.videoId && parsed.username) {
-    return (
-      <div className="rounded-2xl overflow-hidden bg-card-bg border border-card-border">
-        <div ref={containerRef} className="overflow-hidden max-w-full">
+  const href = parsed.type === 'video' && parsed.videoId
+    ? `https://www.tiktok.com/@${username}/video/${parsed.videoId}`
+    : `https://www.tiktok.com/@${username}`;
+
+  return (
+    <div className="rounded-2xl overflow-hidden bg-card-bg border border-card-border">
+      <div ref={containerRef} className="overflow-hidden max-w-full min-h-[120px]">
+        {parsed.type === 'video' && parsed.videoId ? (
           <blockquote
             className="tiktok-embed"
-            cite={`https://www.tiktok.com/@${parsed.username}/video/${parsed.videoId}`}
+            cite={href}
             data-video-id={parsed.videoId}
-            style={{ maxWidth: '100%', width: 605, minWidth: 325 }}
+            style={{ maxWidth: '100%', width: 605, minWidth: 325, margin: 0 }}
           >
             <section>
-              <a target="_blank" href={`https://www.tiktok.com/@${parsed.username}/video/${parsed.videoId}`}>
-                @{parsed.username}
-              </a>
+              <a target="_blank" rel="noopener noreferrer" href={href}>@{username}</a>
             </section>
           </blockquote>
-        </div>
-      </div>
-    );
-  }
-
-  if (parsed.type === 'profile' && parsed.username) {
-    return (
-      <div className="rounded-2xl overflow-hidden bg-card-bg border border-card-border">
-        <div ref={containerRef} className="overflow-hidden max-w-full">
+        ) : (
           <blockquote
             className="tiktok-embed"
-            cite={`https://www.tiktok.com/@${parsed.username}`}
-            data-unique-id={parsed.username}
+            cite={href}
+            data-unique-id={username}
             data-embed-type="creator"
-            style={{ maxWidth: '100%', width: 780, minWidth: 320 }}
+            style={{ maxWidth: '100%', width: 780, minWidth: 320, margin: 0 }}
           >
             <section>
-              <a target="_blank" href={`https://www.tiktok.com/@${parsed.username}`}>
-                @{parsed.username}
-              </a>
+              <a target="_blank" rel="noopener noreferrer" href={href}>@{username}</a>
             </section>
           </blockquote>
-        </div>
+        )}
       </div>
-    );
-  }
-
-  return null;
+      {!ready && (
+        <div className="px-4 pb-4 -mt-2 text-center">
+          <a href={href} target="_blank" rel="noopener noreferrer" className="text-xs text-pink-400 hover:text-pink-300">
+            Open @{username} on TikTok
+          </a>
+        </div>
+      )}
+    </div>
+  );
 }

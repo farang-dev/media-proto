@@ -112,14 +112,44 @@ function AutoScrollRow({
   );
 }
 
+const HERO_LIMIT = 12;
+const HERO_POOL = 60;
+
+function hasImage(host: Host) {
+  return (host.image_urls || []).some((u) => typeof u === 'string' && u.startsWith('http'));
+}
+
+function shuffleWithSeed<T>(items: T[], seed: number) {
+  const out = [...items];
+  let s = seed;
+  for (let i = out.length - 1; i > 0; i--) {
+    s = (s * 1664525 + 1013904223) % 4294967296;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function getSessionSeed() {
+  if (typeof window === 'undefined') return 1;
+  const key = 'hero-host-seed';
+  const existing = window.sessionStorage.getItem(key);
+  if (existing) return Number(existing) || 1;
+  const seed = Math.floor(Math.random() * 2147483647) || 1;
+  window.sessionStorage.setItem(key, String(seed));
+  return seed;
+}
+
 export const HeroGallery: React.FC = () => {
   const { language } = useLanguage();
   const [hosts, setHosts] = useState<Host[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getTopHosts(12).then((data) => {
-      setHosts(data);
+    getTopHosts(HERO_POOL).then((data) => {
+      const withImages = data.filter(hasImage);
+      const seed = getSessionSeed();
+      setHosts(shuffleWithSeed(withImages, seed).slice(0, HERO_LIMIT));
       setLoading(false);
     });
   }, []);

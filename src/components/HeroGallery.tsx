@@ -1,35 +1,42 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
-import { Heart, ChevronRight } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import Link from 'next/link';
 import { Host, getTopHosts } from '../lib/db';
 import { useLanguage } from '../lib/LanguageContext';
 import { getEnglishName } from '../lib/japanese';
 
-function HostCard({ host, language }: { host: Host; language: string }) {
-  const [broken, setBroken] = useState(false);
+function HostCard({ host, language, onBroken }: { host: Host; language: string; onBroken: (id: string) => void }) {
+  const [loaded, setLoaded] = useState(false);
   const name = language === 'ja' ? host.name_ja : getEnglishName(host.name_ja, host.name_en);
   const shopName = host.shop
     ? (language === 'ja' ? host.shop.name_ja : getEnglishName(host.shop.name_ja, host.shop.name_en))
     : '';
   const mainImage = getMainImage(host);
-
-  if (!mainImage || broken) return null;
+  if (!mainImage) return null;
 
   return (
     <Link href={`/host/${host.id}`} className="group block shrink-0 snap-start">
       <div className="w-[180px] sm:w-[200px] rounded-2xl overflow-hidden bg-card-bg border border-card-border hover:border-accent/30 transition-all duration-300">
-        <div className="relative aspect-[3/4] overflow-hidden">
+        <div className="relative aspect-[3/4] overflow-hidden bg-zinc-900/40">
+          {!loaded && <div className="absolute inset-0 animate-pulse bg-zinc-800/40" />}
           <img
             src={mainImage}
             alt={name}
-            className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105 host-img"
-            loading="eager"
+            className={`w-full h-full object-cover object-top transition-all duration-500 group-hover:scale-105 host-img ${loaded ? 'opacity-100' : 'opacity-0'}`}
+            loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
-            onError={() => setBroken(true)}
+            onLoad={(e) => {
+              const img = e.currentTarget;
+              if (img.naturalWidth < 40 || img.naturalHeight < 40) {
+                onBroken(host.id);
+                return;
+              }
+              setLoaded(true);
+            }}
+            onError={() => onBroken(host.id)}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-black/5 to-transparent" />
           {host.votes_count !== undefined && host.votes_count > 0 && (
@@ -58,10 +65,12 @@ function AutoScrollRow({
   hosts,
   language,
   reverse,
+  onBroken,
 }: {
   hosts: Host[];
   language: string;
   reverse?: boolean;
+  onBroken: (id: string) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -69,41 +78,50 @@ function AutoScrollRow({
     const el = scrollRef.current;
     if (!el || hosts.length === 0) return;
 
-    let rafId: number;
-    let scrollPos = reverse ? el.scrollWidth / 2 : 0;
-    const speed = 0.4;
+    let rafId = 0;
+    let scrollPos = 0;
+    const speed = 0.35;
+    let started = false;
 
     const animate = () => {
       const maxScroll = el.scrollWidth / 2;
-      if (reverse) {
-        scrollPos -= speed;
-        if (scrollPos <= 0) scrollPos = maxScroll;
-      } else {
-        scrollPos += speed;
-        if (scrollPos >= maxScroll) scrollPos = 0;
+      if (maxScroll > 0) {
+        if (!started) {
+          scrollPos = reverse ? maxScroll : 0;
+          started = true;
+        }
+        if (reverse) {
+          scrollPos -= speed;
+          if (scrollPos <= 0) scrollPos = maxScroll;
+        } else {
+          scrollPos += speed;
+          if (scrollPos >= maxScroll) scrollPos = scrollPos - maxScroll;
+        }
+        el.scrollLeft = scrollPos;
       }
-      el.scrollLeft = scrollPos;
       rafId = requestAnimationFrame(animate);
     };
 
     const pause = () => cancelAnimationFrame(rafId);
-    const resume = () => { rafId = requestAnimationFrame(animate); };
+    const resume = () => { cancelAnimationFrame(rafId); rafId = requestAnimationFrame(animate); };
 
     el.addEventListener('mouseenter', pause);
-    el.addEventListener('touchstart', pause);
     el.addEventListener('mouseleave', resume);
+    el.addEventListener('touchstart', pause, { passive: true });
+    el.addEventListener('touchend', resume, { passive: true });
 
     rafId = requestAnimationFrame(animate);
 
     return () => {
       cancelAnimationFrame(rafId);
       el.removeEventListener('mouseenter', pause);
-      el.removeEventListener('touchstart', pause);
       el.removeEventListener('mouseleave', resume);
+      el.removeEventListener('touchstart', pause);
+      el.removeEventListener('touchend', resume);
     };
   }, [hosts, reverse]);
 
-  const doubled = [...hosts, ...hosts];
+  const doubled = hosts.length < 8 ? [...hosts, ...hosts, ...hosts, ...hosts] : [...hosts, ...hosts];
 
   return (
     <div
@@ -112,14 +130,14 @@ function AutoScrollRow({
       style={{ scrollbarWidth: 'none' }}
     >
       {doubled.map((host, i) => (
-        <HostCard key={`${host.id}-${i}`} host={host} language={language} />
+        <HostCard key={`${host.id}-${i}`} host={host} language={language} onBroken={onBroken} />
       ))}
     </div>
   );
 }
 
 const HERO_LIMIT = 12;
-const HERO_POOL = 80;
+const HERO_POOL = 120;
 const PLACEHOLDER_PATTERNS = ['staff_pr.jpg', 'staff.jpg', 'noimage', 'no_image', 'nowprinting', 'nophoto', '/img/com/', '/img/common/', '/common/', 'dummy', 'default', 'coming_soon'];
 
 function isRealImage(u: unknown): u is string {
@@ -130,10 +148,6 @@ function isRealImage(u: unknown): u is string {
 
 function getMainImage(host: Host): string | null {
   return (host.image_urls || []).find(isRealImage) || null;
-}
-
-function hasImage(host: Host) {
-  return !!getMainImage(host);
 }
 
 function shuffleWithSeed<T>(items: T[], seed: number) {
@@ -161,15 +175,28 @@ export const HeroGallery: React.FC = () => {
   const { language } = useLanguage();
   const [hosts, setHosts] = useState<Host[]>([]);
   const [loading, setLoading] = useState(true);
+  const [brokenIds, setBrokenIds] = useState<Record<string, true>>({});
 
   useEffect(() => {
+    let active = true;
     getTopHosts(HERO_POOL).then((data) => {
-      const withImages = data.filter(hasImage);
+      if (!active) return;
       const seed = getSessionSeed();
-      setHosts(shuffleWithSeed(withImages, seed).slice(0, HERO_LIMIT));
+      const withImages = data.filter((h) => !!getMainImage(h));
+      setHosts(shuffleWithSeed(withImages, seed));
+      setLoading(false);
+    }).catch(() => {
+      if (!active) return;
+      setHosts([]);
       setLoading(false);
     });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const visible = hosts.filter((h) => !brokenIds[h.id]).slice(0, HERO_LIMIT);
+  const markBroken = (id: string) => setBrokenIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
 
   if (loading) {
     return (
@@ -191,17 +218,17 @@ export const HeroGallery: React.FC = () => {
     );
   }
 
-  if (hosts.length === 0) return null;
+  if (visible.length === 0) return null;
 
-  const mid = Math.ceil(hosts.length / 2);
-  const topRow = hosts.slice(0, mid);
-  const bottomRow = hosts.slice(mid);
+  const mid = Math.ceil(visible.length / 2);
+  const topRow = visible.slice(0, mid);
+  const bottomRow = visible.slice(mid);
 
   return (
     <div className="relative w-full max-w-7xl mx-auto">
       <div className="flex flex-col gap-5">
-        <AutoScrollRow hosts={topRow} language={language} />
-        <AutoScrollRow hosts={bottomRow} language={language} reverse />
+        <AutoScrollRow hosts={topRow} language={language} onBroken={markBroken} />
+        <AutoScrollRow hosts={bottomRow.length > 0 ? bottomRow : topRow} language={language} reverse onBroken={markBroken} />
       </div>
     </div>
   );

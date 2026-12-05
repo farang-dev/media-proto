@@ -353,16 +353,12 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {Object.entries(host.qa_data).map(([key, answer]) => {
                 const en = host.qa_data_en?.[key];
+                const question = en?.q || key;
+                const answerText = en?.a || String(answer);
                 return (
                   <div key={key} className="rounded-xl bg-card-bg border border-card-border p-4">
-                    <p className="text-[10px] font-semibold text-accent uppercase tracking-wider mb-1">{key}</p>
-                    <p className="text-sm text-foreground font-medium">{answer}</p>
-                    {en && (
-                      <div className="mt-2 pt-2 border-t border-card-border">
-                        <p className="text-[10px] text-zinc-500">{en.q}</p>
-                        <p className="text-xs text-zinc-400 italic">{en.a}</p>
-                      </div>
-                    )}
+                    <p className="text-[11px] font-semibold text-accent uppercase tracking-wider mb-2">{question}</p>
+                    <p className="text-sm text-foreground leading-relaxed">{answerText}</p>
                   </div>
                 );
               })}

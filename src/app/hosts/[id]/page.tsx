@@ -2,13 +2,15 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { ArrowLeft, Heart, Camera, MessageSquareShare, Ruler, Droplets, Cake, Award, Music2, Share2 } from 'lucide-react';
-import ShareButton from '@/components/ShareButton';
+import { ArrowLeft, Camera, MessageSquareShare, Ruler, Droplets, Cake, Award, Music2, Store, MapPin, Navigation, Sparkles, Eye } from 'lucide-react';
 import ImageGallery from '@/components/ImageGallery';
+import HostActionBar from '@/components/HostActionBar';
+import InstagramSection from '@/components/InstagramSection';
+import CommentSection from '@/components/CommentSection';
+import { KnowHostCulture } from '@/components/KnowHostCulture';
 import { getHost, getHostsByShop } from '@/lib/db';
 import { supabase } from '@/lib/supabase';
-import type { Host } from '@/lib/db';
-import { getEnglishName, looksLikeDate } from '@/lib/japanese';
+import { getEnglishName, looksLikeDate, getEnglishAddress, getGoogleMapsUrl } from '@/lib/japanese';
 import TikTokEmbed from '@/components/TikTokEmbed';
 
 export const dynamic = 'force-dynamic';
@@ -77,13 +79,17 @@ function normalizeBirthday(birthday: string | undefined): string {
 
 function RankBadge({ rank, type }: { rank: number | null | undefined; type: string }) {
   if (rank == null) return null;
-  const colors = ['text-yellow-400', 'text-zinc-300', 'text-amber-600', 'text-zinc-500', 'text-zinc-500'];
-  const color = rank <= 3 ? colors[rank - 1] : 'text-zinc-500';
+  const topStyles = [
+    'border-yellow-400/40 bg-yellow-400/10 text-yellow-500',
+    'border-zinc-300/50 bg-zinc-300/15 text-zinc-400',
+    'border-amber-600/40 bg-amber-600/10 text-amber-600',
+  ];
+  const style = rank <= 3 ? topStyles[rank - 1] : 'border-card-border bg-card-bg text-zinc-500';
   return (
-    <div className="flex items-center gap-1 text-xs">
-      <Award className={`w-3.5 h-3.5 ${color}`} />
-      <span className="text-zinc-400">{type}</span>
-      <span className={`font-bold ${color}`}>#{rank}</span>
+    <div className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${style}`}>
+      <Award className="w-3.5 h-3.5" />
+      <span className="opacity-80">{type}</span>
+      <span className="font-black">#{rank}</span>
     </div>
   );
 }
@@ -102,8 +108,12 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
 
   const shop = host.shop;
   const name = getEnglishName(host.name_ja, host.name_en);
+  const shopName = shop?.name_ja || '';
+  const groupName = shop?.group ? getEnglishName(shop.group.name_ja, shop.group.name_en) : '';
+  const shopAddress = shop?.address_ja ? getEnglishAddress(shop.address_ja) : '';
   const mainImage = host.image_urls?.[0] || 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=600&auto=format&fit=crop';
   const otherImages = host.image_urls?.slice(1) || [];
+  const bio = host.bio_ja?.includes('ホストクラブ紹介サイト') ? '' : host.bio_ja;
 
   const sameShopHosts = await getHostsByShop(host.shop_id, host.id);
 
@@ -140,48 +150,90 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div className="relative min-h-screen overflow-hidden bg-background text-foreground">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-0">
+        <div className="absolute -top-32 right-0 h-80 w-80 rounded-full bg-accent/10 blur-3xl" />
+        <div className="absolute top-40 -left-20 h-72 w-72 rounded-full bg-accent-gold/10 blur-3xl" />
+      </div>
+      <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Link
           href={shop ? `/clubs/${shop.id}` : '/clubs'}
-          className="inline-flex items-center gap-1 text-sm text-zinc-400 hover:text-accent transition-colors mb-8"
+          className="group inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-accent transition-colors mb-8"
         >
-          <ArrowLeft className="w-4 h-4" />
-          {shop ? `Back to ${shop.name_ja}` : 'Back to clubs'}
+          <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
+          {shop ? `Back to ${shopName}` : 'Back to clubs'}
         </Link>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,340px)_1fr] gap-8 lg:gap-12">
           {/* Left: Image gallery */}
-          <div className="lg:col-span-1 sm:max-w-[300px]">
+          <div className="w-full sm:max-w-[340px] lg:sticky lg:top-24 self-start">
             <ImageGallery images={[mainImage, ...otherImages]} name={host.name_ja} />
+            <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
+              <span className="inline-flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5" />
+                {(host.view_count || 0).toLocaleString()} views
+              </span>
+              {host.is_active && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  Active
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Right: Info */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Shop breadcrumb */}
-            {shop && (
-              <div>
-                <Link
-                  href={`/clubs/${shop.id}`}
-                  className="text-xs font-semibold text-accent uppercase tracking-widest hover:underline"
-                >
-                  {shop.group?.name_ja && `${shop.group.name_ja} · `}{shop.name_ja}
-                </Link>
-              </div>
-            )}
-
-            {/* Name */}
-            <div>
-              <h1 className="text-4xl md:text-5xl font-black font-serif text-foreground">
-                {host.name_ja}
-              </h1>
-              {host.name_en && host.name_en !== host.name_ja && (
-                <p className="text-lg text-zinc-400 mt-1">{getEnglishName(host.name_ja, host.name_en)}</p>
+          <div className="space-y-6">
+            {/* Shop / group / address */}
+            <div className="space-y-3">
+              {(groupName || shop) && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {groupName && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.18em] text-accent-gold">
+                      <Sparkles className="w-3 h-3" />
+                      {groupName}
+                    </span>
+                  )}
+                  {shop && (
+                    <Link
+                      href={`/clubs/${shop.id}`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:text-accent-light transition-colors"
+                    >
+                      <Store className="w-3.5 h-3.5" />
+                      {shopName}
+                    </Link>
+                  )}
+                </div>
               )}
+              {shopAddress && shop && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span>{shopAddress}</span>
+                  <a
+                    href={getGoogleMapsUrl(shop.name_ja, shop.address_ja)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1 text-[10px] font-bold text-accent hover:bg-accent/20 transition-colors"
+                  >
+                    <Navigation className="w-2.5 h-2.5" />
+                    Navigate
+                  </a>
+                </div>
+              )}
+
+              {/* Name */}
+              <div>
+                <h1 className="text-4xl md:text-5xl font-black font-serif leading-tight text-foreground">
+                  {host.name_ja}
+                </h1>
+                {host.name_en && host.name_en !== host.name_ja && (
+                  <p className="mt-1 text-lg text-zinc-400">{name}</p>
+                )}
+              </div>
             </div>
 
             {/* Rankings */}
-            <div className="flex flex-wrap gap-4">
+            <div className="flex flex-wrap gap-2">
               {host.monthly_rank != null && (
                 <RankBadge rank={host.monthly_rank} type="Monthly" />
               )}
@@ -196,40 +248,47 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
               )}
             </div>
 
+            {/* Actions */}
+            <HostActionBar
+              hostId={host.id}
+              hostName={host.name_ja}
+              initialVotes={host.votes_count || 0}
+            />
+
             {/* Stats grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {host.birthday && looksLikeDate(host.birthday) && (
-                <div className="bg-card-bg border border-card-border rounded-xl p-4">
+                <div className="rounded-xl border border-card-border bg-card-bg p-4 transition-colors hover:border-accent/30">
                   <Cake className="w-4 h-4 text-accent mb-1" />
                   <p className="text-[10px] text-zinc-500 uppercase tracking-wider">Birthday</p>
                   <p className="text-sm font-semibold mt-0.5">{normalizeBirthday(host.birthday)}</p>
                 </div>
               )}
               {host.height && (
-                <div className="bg-card-bg border border-card-border rounded-xl p-4">
+                <div className="rounded-xl border border-card-border bg-card-bg p-4 transition-colors hover:border-accent/30">
                   <Ruler className="w-4 h-4 text-accent mb-1" />
                   <p className="text-[10px] text-zinc-500 uppercase tracking-wider">Height</p>
                   <p className="text-sm font-semibold mt-0.5">{host.height}</p>
                 </div>
               )}
               {host.blood_type && host.blood_type !== '?' && (
-                <div className="bg-card-bg border border-card-border rounded-xl p-4">
+                <div className="rounded-xl border border-card-border bg-card-bg p-4 transition-colors hover:border-accent/30">
                   <Droplets className="w-4 h-4 text-accent mb-1" />
                   <p className="text-[10px] text-zinc-500 uppercase tracking-wider">Blood Type</p>
                   <p className="text-sm font-semibold mt-0.5">{host.blood_type}</p>
                 </div>
               )}
-              <div className="bg-card-bg border border-card-border rounded-xl p-4">
-                <Heart className="w-4 h-4 text-accent-light mb-1" />
-                <p className="text-[10px] text-zinc-500 uppercase tracking-wider">Votes</p>
-                <p className="text-sm font-semibold mt-0.5">{(host.votes_count || 0).toLocaleString()}</p>
+              <div className="rounded-xl border border-card-border bg-card-bg p-4 transition-colors hover:border-accent/30">
+                <Eye className="w-4 h-4 text-accent-light mb-1" />
+                <p className="text-[10px] text-zinc-500 uppercase tracking-wider">Views</p>
+                <p className="text-sm font-semibold mt-0.5">{(host.view_count || 0).toLocaleString()}</p>
               </div>
             </div>
 
             {/* Bio */}
-            {host.bio_ja && (
-              <div className="bg-card-bg border border-card-border rounded-2xl p-5">
-                <p className="text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap">{host.bio_ja}</p>
+            {bio && (
+              <div className="rounded-2xl border border-card-border bg-card-bg p-5">
+                <p className="text-sm leading-relaxed text-zinc-400 whitespace-pre-wrap">{bio}</p>
               </div>
             )}
 
@@ -240,7 +299,7 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
                   href={host.instagram_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white text-sm font-semibold hover:opacity-90 transition-opacity"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                 >
                   <Camera className="w-4 h-4" />
                   Instagram
@@ -251,7 +310,7 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
                   href={host.twitter_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-zinc-700 text-zinc-200 text-sm font-semibold hover:bg-zinc-600 transition-colors"
+                  className="inline-flex items-center gap-2 rounded-xl border border-card-border bg-card-bg px-4 py-2 text-sm font-semibold text-zinc-300 transition-colors hover:border-accent/40 hover:text-accent"
                 >
                   <MessageSquareShare className="w-4 h-4" />
                   {host.twitter_url.includes('x.com') ? 'X' : 'Twitter'}
@@ -262,7 +321,7 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
                   href={host.tiktok_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-zinc-700 text-zinc-200 text-sm font-semibold hover:bg-pink-500 hover:text-white transition-colors"
+                  className="inline-flex items-center gap-2 rounded-xl border border-card-border bg-card-bg px-4 py-2 text-sm font-semibold text-zinc-300 transition-colors hover:border-pink-400/50 hover:text-pink-400"
                 >
                   <Music2 className="w-4 h-4" />
                   TikTok
@@ -273,7 +332,7 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
                   href={host.youtube_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-zinc-700 text-zinc-200 text-sm font-semibold hover:bg-red-600 hover:text-white transition-colors"
+                  className="inline-flex items-center gap-2 rounded-xl border border-card-border bg-card-bg px-4 py-2 text-sm font-semibold text-zinc-300 transition-colors hover:border-red-500/50 hover:text-red-500"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.38.55A3.02 3.02 0 0 0 .5 6.19 31.6 31.6 0 0 0 0 12a31.6 31.6 0 0 0 .5 5.81 3.02 3.02 0 0 0 2.12 2.14c1.88.55 9.38.55 9.38.55s7.5 0 9.38-.55a3.02 3.02 0 0 0 2.12-2.14A31.6 31.6 0 0 0 24 12a31.6 31.6 0 0 0-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z"/>
@@ -281,10 +340,6 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
                   YouTube
                 </a>
               )}
-              <ShareButton
-                title={`${host.name_ja} — OshiHos`}
-                url={`https://www.oshi-hos.xyz/hosts/${host.id}`}
-              />
             </div>
           </div>
         </div>
@@ -326,6 +381,23 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
             </h2>
             <TikTokEmbed tiktokUrl={host.tiktok_url} />
           </div>
+        )}
+
+        {/* Instagram Section */}
+        {host.instagram_url && (
+          <section className="mt-16">
+            <h2 className="mb-6 flex items-center gap-2 text-2xl font-bold font-serif text-foreground">
+              <Camera className="w-5 h-5 text-pink-400" />
+              <span>Instagram</span>
+            </h2>
+            <div className="max-w-md">
+              <InstagramSection
+                instagramUrl={host.instagram_url}
+                hostName={host.name_ja}
+                images={host.image_urls}
+              />
+            </div>
+          </section>
         )}
 
         {/* Same shop hosts */}
@@ -370,6 +442,19 @@ export default async function HostPage(props: { params: Promise<{ id: string }> 
             </div>
           </section>
         )}
+
+        {/* Fan comments */}
+        <section className="mt-16 max-w-2xl">
+          <h2 className="mb-6 text-2xl font-bold font-serif text-foreground">
+            Fan Comments
+          </h2>
+          <CommentSection type="host" targetId={host.id} />
+        </section>
+
+        {/* Culture guide */}
+        <div className="mt-16">
+          <KnowHostCulture />
+        </div>
       </div>
     </div>
     </>

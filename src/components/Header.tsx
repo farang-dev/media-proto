@@ -32,7 +32,7 @@ export const Header: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-2">
 
         {/* Logo */}
-        <a href="/" className="flex items-center gap-2 shrink-0">
+        <Link href="/" className="flex items-center gap-2 shrink-0">
           <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center shadow-lg shadow-accent/20 text-lg">
             🥂
           </div>
@@ -44,18 +44,18 @@ export const Header: React.FC = () => {
               KABUKICHO HOST
             </p>
           </div>
-        </a>
+        </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-6 lg:gap-8">
+        <nav className="hidden xl:flex items-center gap-3 2xl:gap-5 min-w-0">
           {navLinks.map(l => (
-            <a
+            <Link
               key={l.href}
               href={l.href}
-              className={`text-sm font-medium transition-colors ${l.accent ? 'text-accent hover:text-accent-light' : 'text-zinc-300 hover:text-accent'}`}
+              className={`whitespace-nowrap text-[13px] font-medium transition-colors ${l.accent ? 'text-accent hover:text-accent-light' : 'text-zinc-300 hover:text-accent'}`}
             >
               {l.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
@@ -130,7 +130,7 @@ export const Header: React.FC = () => {
           {/* Hamburger */}
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="md:hidden flex items-center justify-center w-9 h-9 rounded-lg border border-card-border hover:border-accent/50 bg-card-bg/50 transition-all cursor-pointer"
+            className="xl:hidden flex items-center justify-center w-9 h-9 rounded-lg border border-card-border hover:border-accent/50 bg-card-bg/50 transition-all cursor-pointer"
             aria-label="Toggle navigation"
           >
             {mobileOpen ? (
@@ -147,10 +147,10 @@ export const Header: React.FC = () => {
       {mobileOpen && (
         <>
           <div className="fixed inset-0 z-40 bg-black/40" onClick={() => setMobileOpen(false)} />
-          <div className="absolute top-20 left-0 right-0 z-50 bg-card-bg border-b border-card-border shadow-xl md:hidden">
+          <div className="absolute top-20 left-0 right-0 z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto bg-card-bg border-b border-card-border shadow-xl xl:hidden">
             <nav className="px-4 py-4 space-y-1">
               {navLinks.map(l => (
-                <a
+                <Link
                   key={l.href}
                   href={l.href}
                   onClick={() => setMobileOpen(false)}
@@ -161,7 +161,7 @@ export const Header: React.FC = () => {
                   }`}
                 >
                   {l.label}
-                </a>
+                </Link>
               ))}
             </nav>
           </div>

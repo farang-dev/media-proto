@@ -9,11 +9,14 @@ import { useLanguage } from '../lib/LanguageContext';
 import { getEnglishName } from '../lib/japanese';
 
 function HostCard({ host, language }: { host: Host; language: string }) {
+  const [broken, setBroken] = useState(false);
   const name = language === 'ja' ? host.name_ja : getEnglishName(host.name_ja, host.name_en);
   const shopName = host.shop
     ? (language === 'ja' ? host.shop.name_ja : getEnglishName(host.shop.name_ja, host.shop.name_en))
     : '';
-  const mainImage = host.image_urls?.[0] || 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=400&auto=format&fit=crop';
+  const mainImage = getMainImage(host);
+
+  if (!mainImage || broken) return null;
 
   return (
     <Link href={`/host/${host.id}`} className="group block shrink-0 snap-start">
@@ -23,7 +26,10 @@ function HostCard({ host, language }: { host: Host; language: string }) {
             src={mainImage}
             alt={name}
             className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105 host-img"
-            loading="lazy"
+            loading="eager"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setBroken(true)}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-black/5 to-transparent" />
           {host.votes_count !== undefined && host.votes_count > 0 && (
@@ -114,14 +120,20 @@ function AutoScrollRow({
 
 const HERO_LIMIT = 12;
 const HERO_POOL = 80;
-const PLACEHOLDER_PATTERNS = ['staff_pr.jpg', 'noimage', 'no_image', 'nowprinting', 'nophoto', '/img/com/'];
+const PLACEHOLDER_PATTERNS = ['staff_pr.jpg', 'staff.jpg', 'noimage', 'no_image', 'nowprinting', 'nophoto', '/img/com/', '/img/common/', '/common/', 'dummy', 'default', 'coming_soon'];
+
+function isRealImage(u: unknown): u is string {
+  if (typeof u !== 'string' || !u.startsWith('http')) return false;
+  const lower = u.toLowerCase();
+  return !PLACEHOLDER_PATTERNS.some((p) => lower.includes(p));
+}
+
+function getMainImage(host: Host): string | null {
+  return (host.image_urls || []).find(isRealImage) || null;
+}
 
 function hasImage(host: Host) {
-  return (host.image_urls || []).some((u) => {
-    if (typeof u !== 'string' || !u.startsWith('http')) return false;
-    const lower = u.toLowerCase();
-    return !PLACEHOLDER_PATTERNS.some((p) => lower.includes(p));
-  });
+  return !!getMainImage(host);
 }
 
 function shuffleWithSeed<T>(items: T[], seed: number) {

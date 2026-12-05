@@ -113,10 +113,15 @@ function AutoScrollRow({
 }
 
 const HERO_LIMIT = 12;
-const HERO_POOL = 60;
+const HERO_POOL = 80;
+const PLACEHOLDER_PATTERNS = ['staff_pr.jpg', 'noimage', 'no_image', 'nowprinting', 'nophoto', '/img/com/'];
 
 function hasImage(host: Host) {
-  return (host.image_urls || []).some((u) => typeof u === 'string' && u.startsWith('http'));
+  return (host.image_urls || []).some((u) => {
+    if (typeof u !== 'string' || !u.startsWith('http')) return false;
+    const lower = u.toLowerCase();
+    return !PLACEHOLDER_PATTERNS.some((p) => lower.includes(p));
+  });
 }
 
 function shuffleWithSeed<T>(items: T[], seed: number) {

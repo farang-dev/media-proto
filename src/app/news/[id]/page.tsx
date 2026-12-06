@@ -103,7 +103,12 @@ export default async function NewsDetailPage({ params, searchParams }: PageProps
     body = tBody.length > 0 ? tBody : body;
   }
 
-  const related = (await getKabukichoNews(20, 'all')).filter((n) => n.id !== item.id).slice(0, 6);
+  const relatedRaw = (await getKabukichoNews(20, 'all')).filter((n) => n.id !== item.id).slice(0, 6);
+  const related = await Promise.all(relatedRaw.map(async (n) => {
+    if (lang === n.lang) return n;
+    const [title] = await translateTexts([n.title], lang);
+    return { ...n, title: title || n.title };
+  }));
 
   const t = {
     back: lang === 'ja' ? 'ニュース一覧へ' : 'Back to News',

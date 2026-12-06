@@ -233,6 +233,42 @@ async function fetchReadableText(url: string): Promise<string[]> {
   return [];
 }
 
+function extractMetaDescription(html: string): string {
+  const patterns = [
+    /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["'][^>]*>/i,
+    /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["'][^>]*>/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:description["'][^>]*>/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["'][^>]*>/i,
+  ];
+  for (const p of patterns) {
+    const m = html.match(p);
+    if (m?.[1]) return stripTags(m[1]);
+  }
+  return '';
+}
+
+function extractJsonLdText(html: string): string[] {
+  const out: string[] = [];
+  const scripts = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  for (const s of scripts) {
+    try {
+      const raw = s[1].trim();
+      if (!raw) continue;
+      const data = JSON.parse(raw);
+      const nodes = Array.isArray(data) ? data : [data];
+      for (const node of nodes) {
+        const body = node?.articleBody || node?.description || '';
+        if (typeof body === 'string' && body.trim()) {
+          body.split(/\n+|(?<=[。！？!?])\s+/).map((x: string) => stripTags(x).trim()).filter((x: string) => x.length >= 20).forEach((x: string) => out.push(x));
+        }
+      }
+    } catch {
+      // ignore malformed json-ld
+    }
+  }
+  return out;
+}
+
 export async function getArticleBody(url: string): Promise<{ paragraphs: string[]; sourceUrl: string }>{
   try {
     const res = await fetch(url, {
@@ -246,14 +282,31 @@ export async function getArticleBody(url: string): Promise<{ paragraphs: string[
     const finalUrl = res.ok ? (res.url || url) : url;
     const html = res.ok ? await res.text() : '';
     const direct = html ? htmlToParagraphs(html) : [];
-    if (direct.length >= 4) return { paragraphs: direct, sourceUrl: finalUrl };
+    const meta = html ? extractMetaDescription(html) : '';
+    const jsonLd = html ? extractJsonLdText(html) : [];
+    const mergedDirect = dedupeStrings([...direct, ...jsonLd, ...(meta ? [meta] : [])]);
+
+    if (mergedDirect.length >= 4) return { paragraphs: mergedDirect.slice(0, 120), sourceUrl: finalUrl };
 
     const readable = await fetchReadableText(finalUrl);
-    if (readable.length > direct.length) return { paragraphs: readable, sourceUrl: finalUrl };
-    if (direct.length > 0) return { paragraphs: direct, sourceUrl: finalUrl };
-    return { paragraphs: readable, sourceUrl: finalUrl };
+    const merged = dedupeStrings([...mergedDirect, ...readable]);
+    return { paragraphs: merged.slice(0, 120), sourceUrl: finalUrl };
   } catch {
     const readable = await fetchReadableText(url);
-    return { paragraphs: readable, sourceUrl: url };
+    return { paragraphs: dedupeStrings(readable).slice(0, 120), sourceUrl: url };
   }
+}
+
+function dedupeStrings(items: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of items) {
+    const t = item.replace(/\s+/g, ' ').trim();
+    if (!t) continue;
+    const key = t.slice(0, 120);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+  }
+  return out;
 }

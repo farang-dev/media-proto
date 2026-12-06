@@ -8,15 +8,16 @@ import { useLanguage } from '@/lib/LanguageContext';
 import { castVote, addFavorite, removeFavorite, getFavoriteIds } from '@/lib/db';
 import { AuthPromptModal } from './AuthPromptModal';
 
-interface HostActionBarProps {
+interface Props {
   hostId: string;
   hostName: string;
   initialVotes: number;
 }
 
-export default function HostActionBar({ hostId, hostName, initialVotes }: HostActionBarProps) {
+export function HostActionBar({ hostId, hostName, initialVotes }: Props) {
   const { user } = useAuth();
   const { language, t } = useLanguage();
+  const isJa = language === 'ja';
   const [votes, setVotes] = useState(initialVotes);
   const [voted, setVoted] = useState(false);
   const [voting, setVoting] = useState(false);
@@ -89,7 +90,7 @@ export default function HostActionBar({ hostId, hostName, initialVotes }: HostAc
     } catch {
       // user cancelled share
     }
-  }, [hostName, language]);
+  }, [hostName, isJa]);
 
   return (
     <>
@@ -156,3 +157,5 @@ export default function HostActionBar({ hostId, hostName, initialVotes }: HostAc
     </>
   );
 }
+
+export default HostActionBar;

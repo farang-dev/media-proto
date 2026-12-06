@@ -89,7 +89,7 @@ export default async function NewsDetailPage({ params, searchParams }: PageProps
   if (needsTranslation) {
     const sourceTexts = [item.title, item.summary || '', ...body];
     const translated: string[] = [];
-    const chunkSize = 8;
+    const chunkSize = 6;
     for (let i = 0; i < sourceTexts.length; i += chunkSize) {
       const chunk = sourceTexts.slice(i, i + chunkSize);
       // sequential chunk translation to avoid overloading endpoint

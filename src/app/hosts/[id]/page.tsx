@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { ArrowLeft, Camera, MessageSquareShare, Award, Music2, Store, MapPin, Navigation, Sparkles, Eye } from 'lucide-react';
 import ImageGallery from '@/components/ImageGallery';
-import HostActionBar from '@/components/HostActionBar';
+import { HostActionBar } from '@/components/HostActionBar';
 import InstagramSection from '@/components/InstagramSection';
 import CommentSection from '@/components/CommentSection';
 import { KnowHostCulture } from '@/components/KnowHostCulture';

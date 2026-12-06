@@ -196,34 +196,41 @@ function htmlToParagraphs(html: string): string[] {
 }
 
 async function fetchReadableText(url: string): Promise<string[]> {
-  try {
-    const proxied = `https://r.jina.ai/http://${url.replace(/^https?:\/\//, '')}`;
-    const res = await fetch(proxied, {
-      next: { revalidate: 3600 },
-      headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'ja,en-US;q=0.9,en;q=0.8' },
-    });
-    if (!res.ok) return [];
-    const text = await res.text();
-    const lines = text
-      .split('\n')
-      .map((l) => l.replace(/^#+\s*/, '').replace(/^[-*]\s+/, '').trim())
-      .filter((l) => l.length >= 28)
-      .filter((l) => !/^(Title:|URL Source:|Published Time:|Markdown Content:|Warning:|!\[|https?:\/\/\S+$)/i.test(l))
-      .filter((l) => !/(cookie|privacy policy|subscribe|sign in|log in|related articles|all rights reserved)/i.test(l))
-      .filter((l) => !/(著作権|利用規約|プライバシー|クッキー|ログイン|会員登録|関連記事|おすすめ記事|広告|ページトップ)/.test(l));
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const l of lines) {
-      const key = l.slice(0, 90);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(l);
-      if (out.length >= 80) break;
+  const clean = url.replace(/^https?:\/\//, '');
+  const candidates = [
+    `https://r.jina.ai/https://${clean}`,
+    `https://r.jina.ai/http://${clean}`,
+  ];
+  for (const proxied of candidates) {
+    try {
+      const res = await fetch(proxied, {
+        next: { revalidate: 3600 },
+        headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'ja,en-US;q=0.9,en;q=0.8' },
+      });
+      if (!res.ok) continue;
+      const text = await res.text();
+      const lines = text
+        .split('\n')
+        .map((l) => l.replace(/^#+\s*/, '').replace(/^\[?\!\[.*?\]\(.*?\)\]?\(.*?\)/, '').replace(/^[-*]\s+/, '').replace(/^\d+\.\s+/, '').trim())
+        .filter((l) => l.length >= 20)
+        .filter((l) => !/^(Title:|URL Source:|Published Time:|Markdown Content:|Warning:|Links\/Buttons:)/i.test(l))
+        .filter((l) => !/^https?:\/\/\S+$/i.test(l))
+        .filter((l) => !/(cookie|privacy policy|subscribe|sign in|log in|related articles|all rights reserved|share this)/i.test(l))
+        .filter((l) => !/(著作権|利用規約|プライバシー|クッキー|ログイン|会員登録|関連記事|おすすめ記事|広告|ページトップ|シェア|続きを読む)/.test(l));
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const l of lines) {
+        const key = l.slice(0, 90);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(l);
+      }
+      if (out.length >= 3) return out;
+    } catch {
+      // try next
     }
-    return out;
-  } catch {
-    return [];
   }
+  return [];
 }
 
 export async function getArticleBody(url: string): Promise<{ paragraphs: string[]; sourceUrl: string }>{

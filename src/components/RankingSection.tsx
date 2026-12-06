@@ -11,6 +11,9 @@ import { useLanguage } from '../lib/LanguageContext';
 type RankTab = 'daily' | 'weekly' | 'monthly';
 type DataSource = 'votes' | 'kabukicho' | 'no1' | 'access';
 
+const TOP_LIMIT = 30;
+const MOBILE_VISIBLE = 10;
+
 export const RankingSection: React.FC = () => {
   const { t, language } = useLanguage();
   const [hosts, setHosts] = useState<Host[]>([]);
@@ -18,6 +21,11 @@ export const RankingSection: React.FC = () => {
   const [tab, setTab] = useState<RankTab>('daily');
   const [source, setSource] = useState<DataSource>('kabukicho');
   const [filter, setFilter] = useState<string>('all');
+  const [showAllMobile, setShowAllMobile] = useState(false);
+
+  useEffect(() => {
+    setShowAllMobile(false);
+  }, [tab, source, filter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,7 +86,8 @@ export const RankingSection: React.FC = () => {
   };
 
   const groups = ['all', ...Array.from(new Set(hosts.map(h => h.shop?.group_name).filter(Boolean) as string[]))];
-  const filteredHosts = filter === 'all' ? hosts : hosts.filter(h => h.shop?.group_name === filter);
+  const filteredHosts = (filter === 'all' ? hosts : hosts.filter(h => h.shop?.group_name === filter)).slice(0, TOP_LIMIT);
+  const mobileHiddenCount = Math.max(0, filteredHosts.length - MOBILE_VISIBLE);
 
   const sourceButtons: { key: DataSource; label: string; labelShort: string; icon: React.ReactNode; color: string }[] = [
     { key: 'kabukicho', label: language === 'ja' ? 'ホスホス' : 'HosHos', labelShort: 'Hos', icon: <TrendingUp className="w-3 sm:w-3.5 h-3 sm:h-3.5" />, color: 'bg-accent text-background' },
@@ -237,14 +246,14 @@ export const RankingSection: React.FC = () => {
         >
           <AnimatePresence>
             {filteredHosts.map((host, index) => (
-              <HostCard
-                key={host.id}
-                host={host}
-                rank={index + 1}
-                onVote={source === 'votes' ? handleVote : undefined}
-                isFeatured={index === 0}
-
-              />
+              <div key={host.id} className={!showAllMobile && index >= MOBILE_VISIBLE ? 'hidden sm:block' : ''}>
+                <HostCard
+                  host={host}
+                  rank={index + 1}
+                  onVote={source === 'votes' ? handleVote : undefined}
+                  isFeatured={index === 0}
+                />
+              </div>
             ))}
           </AnimatePresence>
         </motion.div>
@@ -257,6 +266,16 @@ export const RankingSection: React.FC = () => {
           whileInView={{ opacity: 1 }}
           className="text-center mt-10"
         >
+          {mobileHiddenCount > 0 && (
+            <button
+              onClick={() => setShowAllMobile(v => !v)}
+              className="sm:hidden inline-flex items-center gap-2 px-5 py-2.5 mb-4 rounded-xl border border-accent/30 bg-accent/10 text-accent text-sm font-semibold hover:bg-accent/15 transition-colors"
+            >
+              {showAllMobile
+                ? (language === 'ja' ? '上位10名だけ表示' : 'Show top 10 only')
+                : (language === 'ja' ? `残り${mobileHiddenCount}名を表示` : `Show ${mobileHiddenCount} more`)}
+            </button>
+          )}
           <Link
             href="/ranking"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-card-border text-zinc-400 hover:text-accent hover:border-accent/30 text-sm font-semibold transition-all"

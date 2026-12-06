@@ -21,25 +21,43 @@ function getMainImage(host: Host): string | null {
   return (host.image_urls || []).find(isRealImage) || null;
 }
 
-function shuffleWithSeed<T>(items: T[], seed: number) {
+function shuffle<T>(items: T[]) {
   const out = [...items];
-  let s = seed;
   for (let i = out.length - 1; i > 0; i--) {
-    s = (s * 1664525 + 1013904223) % 4294967296;
-    const j = s % (i + 1);
+    const j = Math.floor(Math.random() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
 }
 
-function getSessionSeed() {
-  if (typeof window === 'undefined') return 1;
-  const key = 'hero-host-seed';
-  const existing = window.sessionStorage.getItem(key);
-  if (existing) return Number(existing) || 1;
-  const seed = Math.floor(Math.random() * 2147483647) || 1;
-  window.sessionStorage.setItem(key, String(seed));
-  return seed;
+function pickHeroHosts(hosts: Host[], limit: number) {
+  const withImages = hosts.filter((h) => !!getMainImage(h));
+  if (withImages.length <= limit) return shuffle(withImages);
+
+  // Mix: mostly popular hosts, plus some fresh picks each load.
+  const popularCut = Math.min(24, withImages.length);
+  const popular = withImages.slice(0, popularCut);
+  const rest = withImages.slice(popularCut);
+  const popularPickCount = Math.min(Math.ceil(limit * 0.6), popular.length);
+  const picked: Host[] = [...shuffle(popular).slice(0, popularPickCount)];
+
+  const used = new Set(picked.map((h) => h.id));
+  const restShuffled = shuffle(rest);
+  for (const h of restShuffled) {
+    if (picked.length >= limit) break;
+    if (used.has(h.id)) continue;
+    picked.push(h);
+    used.add(h.id);
+  }
+  if (picked.length < limit) {
+    for (const h of shuffle(popular)) {
+      if (picked.length >= limit) break;
+      if (used.has(h.id)) continue;
+      picked.push(h);
+      used.add(h.id);
+    }
+  }
+  return shuffle(picked);
 }
 
 function HostCard({ host, language, onBroken }: { host: Host; language: string; onBroken: (id: string) => void }) {
@@ -175,9 +193,7 @@ export const HeroGallery: React.FC = () => {
     let active = true;
     getTopHosts(HERO_POOL).then((data) => {
       if (!active) return;
-      const seed = getSessionSeed();
-      const withImages = data.filter((h) => !!getMainImage(h));
-      setHosts(shuffleWithSeed(withImages, seed).slice(0, HERO_LIMIT));
+      setHosts(pickHeroHosts(data, HERO_LIMIT));
       setLoading(false);
     }).catch(() => {
       if (!active) return;

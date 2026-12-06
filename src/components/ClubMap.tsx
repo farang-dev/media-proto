@@ -137,6 +137,8 @@ export default function ClubMap({
     if (!container || mapRef.current) return;
     let cancelled = false;
 
+    maplibregl.setWorkerUrl(new URL('/maplibre-gl-worker.mjs', window.location.origin).href);
+
     let map: MlMap;
     try {
       map = new maplibregl.Map({

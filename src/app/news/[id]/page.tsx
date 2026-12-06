@@ -200,6 +200,23 @@ export default async function NewsDetailPage({ params, searchParams }: PageProps
               <ExternalLink className="w-4 h-4" />
             </a>
           </div>
+
+          <div className="mt-6 rounded-2xl border border-card-border bg-background overflow-hidden">
+            <div className="px-4 py-3 border-b border-card-border flex items-center justify-between gap-3">
+              <p className="text-sm font-semibold">{lang === 'ja' ? '元記事をページ内で表示' : 'Read original on this page'}</p>
+              <a href={sourceUrl || item.link} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline inline-flex items-center gap-1">
+                {lang === 'ja' ? '別タブで開く' : 'Open in new tab'} <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+            <iframe
+              src={sourceUrl || item.link}
+              title={title}
+              className="w-full h-[75vh] bg-white"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              sandbox="allow-same-origin allow-scripts allow-popups allow-forms"
+            />
+          </div>
         </article>
 
         {related.length > 0 && (

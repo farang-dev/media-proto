@@ -269,9 +269,72 @@ function extractJsonLdText(html: string): string[] {
   return out;
 }
 
+function decodeGoogleNewsUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    if (!u.hostname.includes('news.google.com')) return url;
+    const direct = u.searchParams.get('url');
+    if (direct && /^https?:/.test(direct) && !direct.includes('news.google.com')) return direct;
+  } catch {
+    // ignore
+  }
+  return url;
+}
+
+function extractPublisherFromGoogleHtml(html: string): string {
+  const patterns = [
+    /data-n-aurl="([^"]+)"/i,
+    /data-n-au="([^"]+)"/i,
+    /"sourceUrl":"(https?:\/\/[^"]+)"/i,
+    /"url":"(https?:\/\/(?!news\.google\.com)[^"]+)"/i,
+    /href="(https?:\/\/(?!news\.google\.com|www\.google\.com|accounts\.google\.com|policies\.google\.com|support\.google\.com)[^"]+)"/i,
+  ];
+  for (const p of patterns) {
+    const m = html.match(p);
+    if (m?.[1]) {
+      const candidate = m[1].replace(/&amp;/g, '&');
+      if (/^https?:/.test(candidate) && !candidate.includes('news.google.com') && !candidate.includes('gstatic.com') && !candidate.includes('googleusercontent.com')) {
+        return candidate;
+      }
+    }
+  }
+  return '';
+}
+
+async function resolvePublisherUrl(url: string): Promise<string> {
+  const decoded = decodeGoogleNewsUrl(url);
+  if (decoded !== url) return decoded;
+  if (!url.includes('news.google.com')) return url;
+
+  const articleUrl = url.replace('/rss/articles/', '/articles/');
+  const candidates = [articleUrl, url];
+  for (const candidate of candidates) {
+    try {
+      const res = await fetch(candidate, {
+        redirect: 'follow',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          'Accept-Language': 'ja,en-US;q=0.9,en;q=0.8',
+          'Accept': 'text/html,application/xhtml+xml',
+        },
+        next: { revalidate: 3600 },
+      });
+      const finalUrl = res.url || candidate;
+      if (finalUrl && !finalUrl.includes('news.google.com')) return finalUrl;
+      const html = await res.text();
+      const publisher = extractPublisherFromGoogleHtml(html);
+      if (publisher) return publisher;
+    } catch {
+      // try next
+    }
+  }
+  return url;
+}
+
 export async function getArticleBody(url: string): Promise<{ paragraphs: string[]; sourceUrl: string }>{
   try {
-    const res = await fetch(url, {
+    const resolved = await resolvePublisherUrl(url);
+    const res = await fetch(resolved, {
       next: { revalidate: 3600 },
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; OshiHosBot/1.0; +https://www.oshi-hos.xyz)',
@@ -279,18 +342,22 @@ export async function getArticleBody(url: string): Promise<{ paragraphs: string[
       },
       redirect: 'follow',
     });
-    const finalUrl = res.ok ? (res.url || url) : url;
+    const finalUrl = res.ok ? (res.url || resolved) : resolved;
     const html = res.ok ? await res.text() : '';
     const direct = html ? htmlToParagraphs(html) : [];
     const meta = html ? extractMetaDescription(html) : '';
     const jsonLd = html ? extractJsonLdText(html) : [];
     const mergedDirect = dedupeStrings([...direct, ...jsonLd, ...(meta ? [meta] : [])]);
 
-    if (mergedDirect.length >= 4) return { paragraphs: mergedDirect.slice(0, 120), sourceUrl: finalUrl };
+    if (mergedDirect.length >= 3) return { paragraphs: mergedDirect.slice(0, 120), sourceUrl: finalUrl };
 
     const readable = await fetchReadableText(finalUrl);
     const merged = dedupeStrings([...mergedDirect, ...readable]);
-    return { paragraphs: merged.slice(0, 120), sourceUrl: finalUrl };
+    if (merged.length > 0) return { paragraphs: merged.slice(0, 120), sourceUrl: finalUrl };
+
+    // last resort: try original url
+    const readableOrig = await fetchReadableText(url);
+    return { paragraphs: dedupeStrings(readableOrig).slice(0, 120), sourceUrl: finalUrl };
   } catch {
     const readable = await fetchReadableText(url);
     return { paragraphs: dedupeStrings(readable).slice(0, 120), sourceUrl: url };

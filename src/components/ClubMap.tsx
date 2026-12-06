@@ -145,7 +145,7 @@ export default function ClubMap({
         container,
         style: 'https://tiles.openfreemap.org/styles/liberty',
         center: [KABUKICHO_CENTER.lng, KABUKICHO_CENTER.lat],
-        zoom: 15.1,
+        zoom: 17,
         pitch: 30,
         bearing: -8,
         attributionControl: false,
@@ -441,7 +441,7 @@ export default function ClubMap({
 
   return (
     <div className="relative h-full w-full min-h-[420px]">
-      <div ref={containerRef} className="absolute inset-0" />
+      <div ref={containerRef} className="h-full w-full" />
       {!mapReady && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#f3eee8]">
           <div className="text-center">
